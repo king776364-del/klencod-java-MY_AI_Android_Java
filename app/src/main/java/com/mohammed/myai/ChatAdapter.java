@@ -83,8 +83,10 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.MessageViewHol
 
     private ExtractedBlock extractCodeBlock(String text) {
         if (text == null) return null;
-        String fence = "\`\`\`";
-        Pattern pattern = Pattern.compile(fence + "([a-zA-Z0-9_-]*)\\s*\\n([\\s\\S]*?)" + fence);
+        String bt = String.valueOf((char) 96);
+        String fence = bt + bt + bt;
+        String regex = fence + "([a-zA-Z0-9_-]*)\\s*\\n([\\s\\S]*?)" + fence;
+        Pattern pattern = Pattern.compile(regex);
         Matcher matcher = pattern.matcher(text);
         if (matcher.find()) {
             String lang = matcher.group(1).trim().toLowerCase();
