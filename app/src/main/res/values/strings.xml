@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">MY AI</string>
+    <string name="hint_message">اكتب رسالتك هنا...</string>
+    <string name="send">إرسال</string>
+    <string name="clear_chat">مسح المحادثة</string>
+    <string name="welcome_message">أهلاً بك في MY AI! كيف يمكنني مساعدتك اليوم؟</string>
+</resources>
