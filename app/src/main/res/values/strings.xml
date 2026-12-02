@@ -1,7 +1,8 @@
 <resources>
     <string name="app_name">MY AI</string>
-    <string name="hint_message">اكتب رسالتك هنا...</string>
+    <string name="hint_message">اكتب رسالتك أو اطلب تصميماً أو ملفاً...</string>
     <string name="send">إرسال</string>
     <string name="clear_chat">مسح المحادثة</string>
-    <string name="welcome_message">أهلاً بك في MY AI! كيف يمكنني مساعدتك اليوم؟</string>
+    <string name="save_file">حفظ الملف</string>
+    <string name="welcome_message">أهلاً بك في MY AI! يمكنني الإجابة عن أسئلتك، كتابة الأكواد، وإنشاء تصاميم SVG وHTML وحفظها كملفات مباشرة.</string>
 </resources>

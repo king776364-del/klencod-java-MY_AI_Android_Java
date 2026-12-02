@@ -1,15 +1,31 @@
 package com.mohammed.myai;
 
+import android.content.ContentValues;
+import android.content.Context;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.MessageViewHolder> {
 
@@ -37,7 +53,103 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.MessageViewHol
         } else {
             holder.layoutAi.setVisibility(View.VISIBLE);
             holder.layoutUser.setVisibility(View.GONE);
-            holder.tvAiMessage.setText(msg.getText());
+
+            String fullText = msg.getText();
+            holder.tvAiMessage.setText(fullText);
+
+            ExtractedBlock block = extractCodeBlock(fullText);
+            if (block != null) {
+                holder.btnSaveFile.setVisibility(View.VISIBLE);
+                holder.btnSaveFile.setOnClickListener(v ->
+                        saveFileToDownloads(v.getContext(), block.content, block.extension, position));
+
+                if ("svg".equalsIgnoreCase(block.extension) || "html".equalsIgnoreCase(block.extension)) {
+                    holder.webPreview.setVisibility(View.VISIBLE);
+                    WebSettings settings = holder.webPreview.getSettings();
+                    settings.setJavaScriptEnabled(true);
+                    String htmlContent = "svg".equalsIgnoreCase(block.extension)
+                            ? "<!DOCTYPE html><html><body style='margin:0;display:flex;align-items:center;justify-content:center;height:100%;background:#0f172a;'>" + block.content + "</body></html>"
+                            : block.content;
+                    holder.webPreview.loadDataWithBaseURL(null, htmlContent, "text/html", "UTF-8", null);
+                } else {
+                    holder.webPreview.setVisibility(View.GONE);
+                }
+            } else {
+                holder.btnSaveFile.setVisibility(View.GONE);
+                holder.webPreview.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    private ExtractedBlock extractCodeBlock(String text) {
+        if (text == null) return null;
+        Pattern pattern = Pattern.compile("```([a-zA-Z0-9_-]*)\s*\n([\s\S]*?)```");
+        Matcher matcher = pattern.matcher(text);
+        if (matcher.find()) {
+            String lang = matcher.group(1).trim().toLowerCase();
+            String code = matcher.group(2).trim();
+            String ext = mapExtension(lang, code);
+            return new ExtractedBlock(code, ext);
+        }
+        return null;
+    }
+
+    private String mapExtension(String lang, String code) {
+        if (lang.contains("svg") || code.trim().startsWith("<svg")) return "svg";
+        if (lang.contains("html") || code.trim().startsWith("<!DOCTYPE") || code.trim().startsWith("<html")) return "html";
+        if (lang.contains("py")) return "py";
+        if (lang.contains("js")) return "js";
+        if (lang.contains("java")) return "java";
+        if (lang.contains("xml")) return "xml";
+        if (lang.contains("json")) return "json";
+        if (lang.contains("css")) return "css";
+        return lang.isEmpty() ? "txt" : lang;
+    }
+
+    private String getMimeType(String ext) {
+        if ("svg".equalsIgnoreCase(ext)) return "image/svg+xml";
+        if ("html".equalsIgnoreCase(ext)) return "text/html";
+        if ("json".equalsIgnoreCase(ext)) return "application/json";
+        if ("xml".equalsIgnoreCase(ext)) return "application/xml";
+        return "text/plain";
+    }
+
+    private void saveFileToDownloads(Context context, String content, String ext, int index) {
+        String fileName = "my_ai_output_" + (index + 1) + "." + ext;
+        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+                values.put(MediaStore.Downloads.MIME_TYPE, getMimeType(ext));
+                values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/MY_AI");
+
+                Uri uri = context.getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) {
+                    Toast.makeText(context, "تعذر إنشاء الملف في التنزيلات", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                try (OutputStream os = context.getContentResolver().openOutputStream(uri)) {
+                    if (os != null) {
+                        os.write(bytes);
+                    }
+                }
+                Toast.makeText(context, "تم الحفظ في Download/MY_AI/" + fileName, Toast.LENGTH_LONG).show();
+            } else {
+                File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "MY_AI");
+                if (!dir.exists() && !dir.mkdirs()) {
+                    Toast.makeText(context, "تعذر إنشاء مجلد الحفظ", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                File outFile = new File(dir, fileName);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    fos.write(bytes);
+                }
+                Toast.makeText(context, "تم الحفظ في: " + outFile.getAbsolutePath(), Toast.LENGTH_LONG).show();
+            }
+        } catch (Exception e) {
+            Toast.makeText(context, "خطأ أثناء الحفظ: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -46,9 +158,21 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.MessageViewHol
         return messages.size();
     }
 
+    static class ExtractedBlock {
+        final String content;
+        final String extension;
+
+        ExtractedBlock(String content, String extension) {
+            this.content = content;
+            this.extension = extension;
+        }
+    }
+
     static class MessageViewHolder extends RecyclerView.ViewHolder {
         LinearLayout layoutUser, layoutAi;
         TextView tvUserMessage, tvAiMessage;
+        WebView webPreview;
+        Button btnSaveFile;
 
         MessageViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -56,6 +180,8 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.MessageViewHol
             layoutAi = itemView.findViewById(R.id.layoutAi);
             tvUserMessage = itemView.findViewById(R.id.tvUserMessage);
             tvAiMessage = itemView.findViewById(R.id.tvAiMessage);
+            webPreview = itemView.findViewById(R.id.webPreview);
+            btnSaveFile = itemView.findViewById(R.id.btnSaveFile);
         }
     }
 }
