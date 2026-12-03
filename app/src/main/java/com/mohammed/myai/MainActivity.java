@@ -2,13 +2,16 @@ package com.mohammed.myai;
 
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -37,6 +40,7 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String DEFAULT_SERVER_URL = "https://my-ai-mohammed.wnx101020.workers.dev";
     private static final String DEFAULT_MODEL = "gemini-3.5-flash-lite";
+    private static final String DEVELOPER_WHATSAPP_URL = "https://wa.me/967784797820";
     private static final String PREFS_NAME = "my_ai_prefs";
     private static final String KEY_SERVER_URL = "server_url";
     private static final String KEY_MODEL_NAME = "model_name";
@@ -134,20 +138,36 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void openDeveloperWhatsApp() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(DEVELOPER_WHATSAPP_URL));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "تعذر فتح رابط الوتساب", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void showModelAndServerDialog() {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         String currentUrl = prefs.getString(KEY_SERVER_URL, DEFAULT_SERVER_URL);
-        String currentModel = prefs.getString(KEY_MODEL_NAME, DEFAULT_MODEL);
 
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) (16 * getResources().getDisplayMetrics().density);
         container.setPadding(pad, pad, pad, pad);
 
-        final EditText inputModel = new EditText(this);
-        inputModel.setHint("اسم النموذج (مثال: gemini-3.5-flash-lite)");
-        inputModel.setText(currentModel);
-        container.addView(inputModel);
+        final TextView tvWhatsAppContact = new TextView(this);
+        tvWhatsAppContact.setText("محمد الحطامي لتواصل عبر الوتساب");
+        tvWhatsAppContact.setTextColor(Color.parseColor("#25D366"));
+        tvWhatsAppContact.setTextSize(15f);
+        tvWhatsAppContact.setGravity(Gravity.START);
+        tvWhatsAppContact.setClickable(true);
+        tvWhatsAppContact.setFocusable(true);
+        int vPad = (int) (12 * getResources().getDisplayMetrics().density);
+        tvWhatsAppContact.setPadding(0, vPad, 0, vPad);
+        tvWhatsAppContact.setOnClickListener(v -> openDeveloperWhatsApp());
+        container.addView(tvWhatsAppContact);
 
         final EditText inputUrl = new EditText(this);
         inputUrl.setHint("رابط الخادم");
@@ -158,15 +178,13 @@ public class MainActivity extends AppCompatActivity {
                 .setTitle("إعداد النموذج والخادم")
                 .setView(container)
                 .setPositiveButton("حفظ", (dialog, which) -> {
-                    String modelVal = inputModel.getText().toString().trim();
                     String urlVal = inputUrl.getText().toString().trim();
-                    if (modelVal.isEmpty()) modelVal = DEFAULT_MODEL;
                     if (urlVal.isEmpty()) urlVal = DEFAULT_SERVER_URL;
                     prefs.edit()
-                            .putString(KEY_MODEL_NAME, modelVal)
+                            .putString(KEY_MODEL_NAME, DEFAULT_MODEL)
                             .putString(KEY_SERVER_URL, urlVal)
                             .apply();
-                    Toast.makeText(this, "تم تحديث النموذج: " + modelVal, Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "تم حفظ الإعدادات", Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton("إلغاء", null)
                 .show();
