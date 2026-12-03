@@ -403,13 +403,11 @@ public class MainActivity extends AppCompatActivity {
             JSONObject jsonResponse = new JSONObject(sb.toString());
             if (jsonResponse.has("reply")) {
                 return jsonResponse.getString("reply");
-            } else if (jsonResponse.has("error")) {
-                return "هذا الخادم خاص بمحمد الحطامي ولا يمكن لأحد استخدامه خارج التطبيق؛ يمكنك التواصل عبر رابط الوتساب من داخل إعدادات التطبيق.";
             } else {
-                return "هذا الخادم خاص بمحمد الحطامي ولا يمكن لأحد استخدامه خارج التطبيق؛ يمكنك التواصل عبر رابط الوتساب من داخل إعدادات التطبيق.";
+                return "تعذر الاتصال بالخادم حالياً، يرجى المحاولة مرة أخرى.";
             }
         } catch (Exception e) {
-            return "هذا الخادم خاص بمحمد الحطامي ولا يمكن لأحد استخدامه خارج التطبيق؛ يمكنك التواصل عبر رابط الوتساب من داخل إعدادات التطبيق.";
+            return "تعذر الاتصال بالخادم حالياً، تأكد من اتصال الإنترنت.";
         } finally {
             if (conn != null) {
                 conn.disconnect();
