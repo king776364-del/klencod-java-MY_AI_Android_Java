@@ -1,16 +1,24 @@
 package com.mohammed.myai;
 
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -27,17 +35,26 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String SERVER_URL = "https://my-ai-mohammed.wnx101020.workers.dev";
+    private static final String DEFAULT_SERVER_URL = "https://my-ai-mohammed.wnx101020.workers.dev";
+    private static final String DEFAULT_MODEL = "gemini-3.5-flash-lite";
+    private static final String PREFS_NAME = "my_ai_prefs";
+    private static final String KEY_SERVER_URL = "server_url";
+    private static final String KEY_MODEL_NAME = "model_name";
 
     private RecyclerView recyclerView;
     private EditText etMessage;
-    private Button btnSend;
-    private Button btnClear;
+    private Button btnSend, btnClear, btnAttach, btnModel;
 
     private final List<ChatMessage> messageList = new ArrayList<>();
     private ChatAdapter chatAdapter;
     private final ExecutorService executorService = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    private String attachedFileContent = null;
+    private String attachedFileName = null;
+
+    private final ActivityResultLauncher<String[]> filePickerLauncher =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::handlePickedFile);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,6 +65,8 @@ public class MainActivity extends AppCompatActivity {
         etMessage = findViewById(R.id.etMessage);
         btnSend = findViewById(R.id.btnSend);
         btnClear = findViewById(R.id.btnClear);
+        btnAttach = findViewById(R.id.btnAttach);
+        btnModel = findViewById(R.id.btnModel);
 
         chatAdapter = new ChatAdapter(messageList);
         LinearLayoutManager layoutManager = new LinearLayoutManager(this);
@@ -60,10 +79,97 @@ public class MainActivity extends AppCompatActivity {
         btnSend.setOnClickListener(v -> sendMessage());
         btnClear.setOnClickListener(v -> {
             messageList.clear();
+            attachedFileContent = null;
+            attachedFileName = null;
+            etMessage.setHint(getString(R.string.hint_message));
             chatAdapter.notifyDataSetChanged();
             addWelcomeMessage();
             Toast.makeText(this, "تم مسح المحادثة", Toast.LENGTH_SHORT).show();
         });
+
+        btnAttach.setOnClickListener(v ->
+                filePickerLauncher.launch(new String[]{"text/*", "application/json", "application/xml", "image/svg+xml", "*/*"}));
+
+        btnModel.setOnClickListener(v -> showModelAndServerDialog());
+    }
+
+    private void handlePickedFile(Uri uri) {
+        if (uri == null) return;
+        try {
+            try {
+                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Exception ignored) {
+            }
+
+            String name = uri.getLastPathSegment();
+            if (name == null || name.isEmpty()) {
+                name = "attached_file.txt";
+            }
+
+            InputStream is = getContentResolver().openInputStream(uri);
+            if (is == null) {
+                Toast.makeText(this, "تعذر قراءة الملف المحدد", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            int maxChars = 12000;
+            while ((line = reader.readLine()) != null) {
+                if (sb.length() + line.length() > maxChars) {
+                    sb.append("\n...[تم اقتطاع باقي الملف للحفاظ على سرعة الاستجابة]");
+                    break;
+                }
+                sb.append(line).append("\n");
+            }
+            reader.close();
+
+            attachedFileName = name;
+            attachedFileContent = sb.toString();
+            etMessage.setHint("ملف مرفق: " + name + " — اكتب سؤالك...");
+            Toast.makeText(this, "تم إرفاق الملف: " + name, Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "خطأ في قراءة الملف: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showModelAndServerDialog() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        String currentUrl = prefs.getString(KEY_SERVER_URL, DEFAULT_SERVER_URL);
+        String currentModel = prefs.getString(KEY_MODEL_NAME, DEFAULT_MODEL);
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        container.setPadding(pad, pad, pad, pad);
+
+        final EditText inputModel = new EditText(this);
+        inputModel.setHint("اسم النموذج (مثال: gemini-3.5-flash-lite)");
+        inputModel.setText(currentModel);
+        container.addView(inputModel);
+
+        final EditText inputUrl = new EditText(this);
+        inputUrl.setHint("رابط الخادم");
+        inputUrl.setText(currentUrl);
+        container.addView(inputUrl);
+
+        new AlertDialog.Builder(this)
+                .setTitle("إعداد النموذج والخادم")
+                .setView(container)
+                .setPositiveButton("حفظ", (dialog, which) -> {
+                    String modelVal = inputModel.getText().toString().trim();
+                    String urlVal = inputUrl.getText().toString().trim();
+                    if (modelVal.isEmpty()) modelVal = DEFAULT_MODEL;
+                    if (urlVal.isEmpty()) urlVal = DEFAULT_SERVER_URL;
+                    prefs.edit()
+                            .putString(KEY_MODEL_NAME, modelVal)
+                            .putString(KEY_SERVER_URL, urlVal)
+                            .apply();
+                    Toast.makeText(this, "تم تحديث النموذج: " + modelVal, Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
     }
 
     private void addWelcomeMessage() {
@@ -72,15 +178,29 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void sendMessage() {
-        String prompt = etMessage.getText().toString().trim();
-        if (prompt.isEmpty()) {
+        String userText = etMessage.getText().toString().trim();
+        if (userText.isEmpty() && attachedFileContent == null) {
             return;
+        }
+
+        String finalPrompt;
+        String displayUserMsg;
+        if (attachedFileContent != null) {
+            String q = userText.isEmpty() ? "حلل هذا الملف ونفذ المطلوب بناءً عليه." : userText;
+            finalPrompt = q + "\n\n--- محتوى الملف المرفق (" + attachedFileName + ") ---\n" + attachedFileContent;
+            displayUserMsg = q + "\n[ملف مرفق: " + attachedFileName + "]";
+            attachedFileContent = null;
+            attachedFileName = null;
+            etMessage.setHint(getString(R.string.hint_message));
+        } else {
+            finalPrompt = userText;
+            displayUserMsg = userText;
         }
 
         etMessage.setText("");
         btnSend.setEnabled(false);
 
-        messageList.add(new ChatMessage(prompt, true));
+        messageList.add(new ChatMessage(displayUserMsg, true));
         chatAdapter.notifyItemInserted(messageList.size() - 1);
         recyclerView.scrollToPosition(messageList.size() - 1);
 
@@ -90,7 +210,7 @@ public class MainActivity extends AppCompatActivity {
         recyclerView.scrollToPosition(loadingIndex);
 
         executorService.execute(() -> {
-            String responseText = callMyAiServer(prompt);
+            String responseText = callMyAiServer(finalPrompt);
             mainHandler.post(() -> {
                 if (loadingIndex < messageList.size()) {
                     messageList.get(loadingIndex).setText(responseText);
@@ -105,17 +225,35 @@ public class MainActivity extends AppCompatActivity {
     private String callMyAiServer(String prompt) {
         HttpURLConnection conn = null;
         try {
-            URL url = new URL(SERVER_URL);
+            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            String serverUrl = prefs.getString(KEY_SERVER_URL, DEFAULT_SERVER_URL);
+            String modelName = prefs.getString(KEY_MODEL_NAME, DEFAULT_MODEL);
+
+            URL url = new URL(serverUrl);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
             conn.setRequestProperty("Accept", "application/json");
             conn.setConnectTimeout(20000);
-            conn.setReadTimeout(30000);
+            conn.setReadTimeout(35000);
             conn.setDoOutput(true);
+
+            JSONArray historyArr = new JSONArray();
+            int startIdx = Math.max(0, messageList.size() - 8);
+            for (int i = startIdx; i < messageList.size(); i++) {
+                ChatMessage m = messageList.get(i);
+                String t = m.getText();
+                if (t == null || t.isEmpty() || "جاري التفكير...".equals(t)) continue;
+                JSONObject item = new JSONObject();
+                item.put("role", m.isUser() ? "user" : "model");
+                item.put("text", t);
+                historyArr.put(item);
+            }
 
             JSONObject jsonBody = new JSONObject();
             jsonBody.put("prompt", prompt);
+            jsonBody.put("model", modelName);
+            jsonBody.put("history", historyArr);
 
             byte[] input = jsonBody.toString().getBytes(StandardCharsets.UTF_8);
             try (OutputStream os = conn.getOutputStream()) {

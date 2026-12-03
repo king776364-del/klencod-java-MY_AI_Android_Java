@@ -2,7 +2,11 @@
     <string name="app_name">MY AI</string>
     <string name="hint_message">اكتب رسالتك أو اطلب تصميماً أو ملفاً...</string>
     <string name="send">إرسال</string>
-    <string name="clear_chat">مسح المحادثة</string>
+    <string name="clear_chat">مسح</string>
+    <string name="model_btn">النموذج</string>
+    <string name="attach_file">ملف</string>
     <string name="save_file">حفظ الملف</string>
-    <string name="welcome_message">أهلاً بك في MY AI! يمكنني الإجابة عن أسئلتك، كتابة الأكواد، وإنشاء تصاميم SVG وHTML وحفظها كملفات مباشرة.</string>
+    <string name="save_zip">حفظ ZIP</string>
+    <string name="copy_reply">نسخ</string>
+    <string name="welcome_message">أهلاً بك في MY AI! يمكنك إرسال الرسائل، إرفاق الملفات، تغيير النموذج، ومعاينة وحفظ الأكواد كملف أو أرشيف ZIP مباشرة.</string>
 </resources>
