@@ -2,123 +2,106 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_dark"
-    android:orientation="vertical">
+    android:background="#0F172A"
+    android:orientation="vertical"
+    android:padding="10dp">
 
-    <!-- Top App Bar -->
-    <RelativeLayout
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="@color/surface_dark"
-        android:paddingStart="14dp"
-        android:paddingEnd="10dp">
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="8dp">
 
         <TextView
-            android:id="@+id/tvTitle"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_centerVertical="true"
-            android:layout_alignParentStart="true"
+            android:layout_weight="1"
             android:text="@string/app_name"
-            android:textColor="@color/text_primary"
+            android:textColor="#F8FAFC"
             android:textSize="18sp"
             android:textStyle="bold" />
 
-        <LinearLayout
+        <Button
+            android:id="@+id/btnModel"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_height="40dp"
+            android:backgroundTint="#1E293B"
+            android:text="النموذج"
+            android:textColor="#E2E8F0"
+            android:textSize="13sp" />
 
-            <Button
-                android:id="@+id/btnModel"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:layout_marginEnd="6dp"
-                android:backgroundTint="@color/border_dark"
-                android:text="@string/model_btn"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
+        <Button
+            android:id="@+id/btnClear"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="6dp"
+            android:backgroundTint="#1E293B"
+            android:text="مسح"
+            android:textColor="#F87171"
+            android:textSize="13sp" />
+    </LinearLayout>
 
-            <Button
-                android:id="@+id/btnClear"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:backgroundTint="@color/border_dark"
-                android:text="@string/clear_chat"
-                android:textColor="@color/text_primary"
-                android:textSize="11sp" />
-        </LinearLayout>
-    </RelativeLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/border_dark" />
-
-    <!-- Chat Messages List -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:clipToPadding="false"
-        android:padding="12dp" />
+        android:paddingBottom="8dp" />
 
-    <View
+    <TextView
+        android:id="@+id/tvAttachmentBadge"
         android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/border_dark" />
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:background="#1E293B"
+        android:padding="8dp"
+        android:textColor="#38BDF8"
+        android:textSize="13sp"
+        android:visibility="gone" />
 
-    <!-- Bottom Input Area -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/surface_dark"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="8dp">
+        android:orientation="horizontal">
 
         <Button
             android:id="@+id/btnAttach"
-            android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:layout_marginEnd="6dp"
-            android:backgroundTint="@color/border_dark"
-            android:text="@string/attach_file"
-            android:textColor="@color/text_primary"
-            android:textSize="12sp" />
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:backgroundTint="#1E293B"
+            android:padding="0dp"
+            android:text="+"
+            android:textColor="#25D366"
+            android:textSize="22sp"
+            android:textStyle="bold" />
 
         <EditText
             android:id="@+id/etMessage"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_input"
+            android:background="#1E293B"
             android:hint="@string/hint_message"
-            android:inputType="textMultiLine|textCapSentences"
+            android:inputType="textMultiLine"
             android:maxLines="4"
-            android:minHeight="44dp"
-            android:paddingStart="12dp"
-            android:paddingTop="10dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="10dp"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary"
+            android:padding="12dp"
+            android:textColor="#F8FAFC"
+            android:textColorHint="#94A3B8"
             android:textSize="14sp" />
 
         <Button
             android:id="@+id/btnSend"
             android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:layout_marginStart="6dp"
-            android:backgroundTint="@color/primary"
-            android:text="@string/send"
-            android:textColor="@color/text_primary"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+            android:layout_height="48dp"
+            android:backgroundTint="#2563EB"
+            android:text="إرسال"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp" />
     </LinearLayout>
 
 </LinearLayout>

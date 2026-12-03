@@ -2,12 +2,17 @@ package com.mohammed.myai;
 
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Base64;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -25,6 +30,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -39,7 +45,7 @@ import java.util.concurrent.Executors;
 public class MainActivity extends AppCompatActivity {
 
     private static final String DEFAULT_SERVER_URL = "https://my-ai-mohammed.wnx101020.workers.dev";
-    private static final String DEFAULT_MODEL = "gemini-3.5-flash-lite";
+    private static final String DEFAULT_MODEL = "my-ai-private-core";
     private static final String DEVELOPER_WHATSAPP_URL = "https://wa.me/967784797820";
     private static final String PREFS_NAME = "my_ai_prefs";
     private static final String KEY_SERVER_URL = "server_url";
@@ -47,6 +53,7 @@ public class MainActivity extends AppCompatActivity {
 
     private RecyclerView recyclerView;
     private EditText etMessage;
+    private TextView tvAttachmentBadge;
     private Button btnSend, btnClear, btnAttach, btnModel;
 
     private final List<ChatMessage> messageList = new ArrayList<>();
@@ -56,9 +63,14 @@ public class MainActivity extends AppCompatActivity {
 
     private String attachedFileContent = null;
     private String attachedFileName = null;
+    private String attachedImageBase64 = null;
+    private String attachedImageMime = "image/jpeg";
 
     private final ActivityResultLauncher<String[]> filePickerLauncher =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::handlePickedFile);
+
+    private final ActivityResultLauncher<String> imagePickerLauncher =
+            registerForActivityResult(new ActivityResultContracts.GetContent(), this::handlePickedImage);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -67,10 +79,15 @@ public class MainActivity extends AppCompatActivity {
 
         recyclerView = findViewById(R.id.recyclerView);
         etMessage = findViewById(R.id.etMessage);
+        tvAttachmentBadge = findViewById(R.id.tvAttachmentBadge);
         btnSend = findViewById(R.id.btnSend);
         btnClear = findViewById(R.id.btnClear);
         btnAttach = findViewById(R.id.btnAttach);
         btnModel = findViewById(R.id.btnModel);
+
+        if (btnAttach != null) {
+            btnAttach.setText("+");
+        }
 
         chatAdapter = new ChatAdapter(messageList);
         LinearLayoutManager layoutManager = new LinearLayoutManager(this);
@@ -83,18 +100,95 @@ public class MainActivity extends AppCompatActivity {
         btnSend.setOnClickListener(v -> sendMessage());
         btnClear.setOnClickListener(v -> {
             messageList.clear();
-            attachedFileContent = null;
-            attachedFileName = null;
-            etMessage.setHint(getString(R.string.hint_message));
+            clearAttachments();
             chatAdapter.notifyDataSetChanged();
             addWelcomeMessage();
             Toast.makeText(this, "تم مسح المحادثة", Toast.LENGTH_SHORT).show();
         });
 
-        btnAttach.setOnClickListener(v ->
-                filePickerLauncher.launch(new String[]{"text/*", "application/json", "application/xml", "image/svg+xml", "*/*"}));
+        if (tvAttachmentBadge != null) {
+            tvAttachmentBadge.setOnClickListener(v -> {
+                clearAttachments();
+                Toast.makeText(this, "تمت إزالة المرفق", Toast.LENGTH_SHORT).show();
+            });
+        }
 
+        btnAttach.setOnClickListener(v -> showPlusAttachmentMenu());
         btnModel.setOnClickListener(v -> showModelAndServerDialog());
+    }
+
+    private void showPlusAttachmentMenu() {
+        String[] options = new String[]{
+                "اختيار صورة",
+                "اختيار ملف"
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("إضافة إلى المحادثة")
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) {
+                        imagePickerLauncher.launch("image/*");
+                    } else if (which == 1) {
+                        filePickerLauncher.launch(new String[]{"text/*", "application/json", "application/xml", "application/pdf", "*/*"});
+                    }
+                })
+                .show();
+    }
+
+    private void clearAttachments() {
+        attachedFileContent = null;
+        attachedFileName = null;
+        attachedImageBase64 = null;
+        attachedImageMime = "image/jpeg";
+        etMessage.setHint(getString(R.string.hint_message));
+        if (tvAttachmentBadge != null) {
+            tvAttachmentBadge.setText("");
+            tvAttachmentBadge.setVisibility(View.GONE);
+        }
+    }
+
+    private void setAttachmentUi(String label) {
+        etMessage.setHint(label + " — اكتب سؤالك...");
+        if (tvAttachmentBadge != null) {
+            tvAttachmentBadge.setText(label + "  (اضغط للإزالة)");
+            tvAttachmentBadge.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void handlePickedImage(Uri uri) {
+        if (uri == null) return;
+        try {
+            InputStream is = getContentResolver().openInputStream(uri);
+            if (is == null) {
+                Toast.makeText(this, "تعذر قراءة الصورة", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Bitmap bitmap = BitmapFactory.decodeStream(is);
+            is.close();
+            if (bitmap == null) {
+                Toast.makeText(this, "الصورة غير مدعومة", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            int maxDim = 1280;
+            int w = bitmap.getWidth();
+            int h = bitmap.getHeight();
+            if (w > maxDim || h > maxDim) {
+                float ratio = Math.min((float) maxDim / w, (float) maxDim / h);
+                bitmap = Bitmap.createScaledBitmap(bitmap, Math.round(w * ratio), Math.round(h * ratio), true);
+            }
+
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 82, baos);
+            attachedImageBase64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+            attachedImageMime = "image/jpeg";
+            attachedFileContent = null;
+            attachedFileName = "صورة مرفقة";
+
+            setAttachmentUi("صورة مرفقة");
+            Toast.makeText(this, "تم إرفاق الصورة", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "تعذر إرفاق الصورة", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void handlePickedFile(Uri uri) {
@@ -129,12 +223,14 @@ public class MainActivity extends AppCompatActivity {
             }
             reader.close();
 
+            attachedImageBase64 = null;
             attachedFileName = name;
             attachedFileContent = sb.toString();
-            etMessage.setHint("ملف مرفق: " + name + " — اكتب سؤالك...");
+
+            setAttachmentUi("ملف مرفق: " + name);
             Toast.makeText(this, "تم إرفاق الملف: " + name, Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
-            Toast.makeText(this, "خطأ في قراءة الملف: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "تعذر قراءة الملف", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -158,10 +254,11 @@ public class MainActivity extends AppCompatActivity {
         container.setPadding(pad, pad, pad, pad);
 
         final TextView tvWhatsAppContact = new TextView(this);
-        tvWhatsAppContact.setText("محمد الحطامي لتواصل عبر الوتساب");
+        tvWhatsAppContact.setText("المطور: محمد الحطامي — تواصل عبر واتساب");
         tvWhatsAppContact.setTextColor(Color.parseColor("#25D366"));
         tvWhatsAppContact.setTextSize(15f);
         tvWhatsAppContact.setGravity(Gravity.START);
+        tvWhatsAppContact.setPaintFlags(tvWhatsAppContact.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
         tvWhatsAppContact.setClickable(true);
         tvWhatsAppContact.setFocusable(true);
         int vPad = (int) (12 * getResources().getDisplayMetrics().density);
@@ -197,24 +294,32 @@ public class MainActivity extends AppCompatActivity {
 
     private void sendMessage() {
         String userText = etMessage.getText().toString().trim();
-        if (userText.isEmpty() && attachedFileContent == null) {
+        boolean hasImage = attachedImageBase64 != null;
+        boolean hasFile = attachedFileContent != null;
+
+        if (userText.isEmpty() && !hasImage && !hasFile) {
             return;
         }
 
         String finalPrompt;
         String displayUserMsg;
-        if (attachedFileContent != null) {
+        String outgoingImageB64 = attachedImageBase64;
+        String outgoingImageMime = attachedImageMime;
+
+        if (hasImage) {
+            String q = userText.isEmpty() ? "حلل هذه الصورة واشرح محتواها." : userText;
+            finalPrompt = q;
+            displayUserMsg = q + "\n[صورة مرفقة]";
+        } else if (hasFile) {
             String q = userText.isEmpty() ? "حلل هذا الملف ونفذ المطلوب بناءً عليه." : userText;
             finalPrompt = q + "\n\n--- محتوى الملف المرفق (" + attachedFileName + ") ---\n" + attachedFileContent;
             displayUserMsg = q + "\n[ملف مرفق: " + attachedFileName + "]";
-            attachedFileContent = null;
-            attachedFileName = null;
-            etMessage.setHint(getString(R.string.hint_message));
         } else {
             finalPrompt = userText;
             displayUserMsg = userText;
         }
 
+        clearAttachments();
         etMessage.setText("");
         btnSend.setEnabled(false);
 
@@ -228,7 +333,7 @@ public class MainActivity extends AppCompatActivity {
         recyclerView.scrollToPosition(loadingIndex);
 
         executorService.execute(() -> {
-            String responseText = callMyAiServer(finalPrompt);
+            String responseText = callMyAiServer(finalPrompt, outgoingImageB64, outgoingImageMime);
             mainHandler.post(() -> {
                 if (loadingIndex < messageList.size()) {
                     messageList.get(loadingIndex).setText(responseText);
@@ -240,7 +345,7 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    private String callMyAiServer(String prompt) {
+    private String callMyAiServer(String prompt, String imageBase64, String imageMime) {
         HttpURLConnection conn = null;
         try {
             SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
@@ -252,8 +357,8 @@ public class MainActivity extends AppCompatActivity {
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
             conn.setRequestProperty("Accept", "application/json");
-            conn.setConnectTimeout(20000);
-            conn.setReadTimeout(35000);
+            conn.setConnectTimeout(25000);
+            conn.setReadTimeout(45000);
             conn.setDoOutput(true);
 
             JSONArray historyArr = new JSONArray();
@@ -272,6 +377,10 @@ public class MainActivity extends AppCompatActivity {
             jsonBody.put("prompt", prompt);
             jsonBody.put("model", modelName);
             jsonBody.put("history", historyArr);
+            if (imageBase64 != null && !imageBase64.isEmpty()) {
+                jsonBody.put("imageBase64", imageBase64);
+                jsonBody.put("imageMimeType", imageMime != null ? imageMime : "image/jpeg");
+            }
 
             byte[] input = jsonBody.toString().getBytes(StandardCharsets.UTF_8);
             try (OutputStream os = conn.getOutputStream()) {
@@ -295,12 +404,12 @@ public class MainActivity extends AppCompatActivity {
             if (jsonResponse.has("reply")) {
                 return jsonResponse.getString("reply");
             } else if (jsonResponse.has("error")) {
-                return "خطأ من الخادم: " + jsonResponse.getString("error");
+                return "هذا الخادم خاص بمحمد الحطامي ولا يمكن لأحد استخدامه خارج التطبيق؛ يمكنك التواصل عبر رابط الوتساب من داخل إعدادات التطبيق.";
             } else {
-                return "لم يتم استلام رد مفهوم من الخادم.";
+                return "هذا الخادم خاص بمحمد الحطامي ولا يمكن لأحد استخدامه خارج التطبيق؛ يمكنك التواصل عبر رابط الوتساب من داخل إعدادات التطبيق.";
             }
         } catch (Exception e) {
-            return "تعذر الاتصال بالخادم: " + e.getMessage();
+            return "هذا الخادم خاص بمحمد الحطامي ولا يمكن لأحد استخدامه خارج التطبيق؛ يمكنك التواصل عبر رابط الوتساب من داخل إعدادات التطبيق.";
         } finally {
             if (conn != null) {
                 conn.disconnect();
