@@ -138,7 +138,7 @@ public class ChatAdapter extends RecyclerView.Adapter<ChatAdapter.MessageViewHol
     private String formatDisplayText(String raw) {
         if (raw == null) return "";
         String cleaned = raw.replace("**", "");
-        cleaned = cleaned.replaceAll("(?m)^#{1,6}\s*", "");
+        cleaned = cleaned.replaceAll("(?m)^#{1,6}\\s*", "");
         return cleaned.trim();
     }
 
